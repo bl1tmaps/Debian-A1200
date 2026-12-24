@@ -1,0 +1,8 @@
+# Console libraries copied by "./pandory setup", including ARM's proprietary
+# Mali driver. Never commit these.
+/device/
+# Build output
+/dist/
+build/
+*.app
+/examples/hello/hello

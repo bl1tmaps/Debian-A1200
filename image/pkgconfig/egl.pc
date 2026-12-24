@@ -1,0 +1,5 @@
+Name: egl
+Description: Pandory1200 device egl
+Version: 1.4
+Cflags: -I/opt/pandory/include
+Libs: -L/opt/pandory/device/link -lEGL

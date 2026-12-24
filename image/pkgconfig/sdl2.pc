@@ -1,0 +1,5 @@
+Name: sdl2
+Description: Pandory1200 device sdl2
+Version: 2.0.9
+Cflags: -I/opt/pandory/include/SDL2 -D_REENTRANT
+Libs: -L/opt/pandory/device/link -lSDL2

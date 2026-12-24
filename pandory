@@ -1,0 +1,61 @@
+#!/bin/bash
+# Host-side entry point. Run "./pandory" for help.
+set -euo pipefail
+here=$(cd "$(dirname "$(readlink -f "$0")")" && pwd)
+engine=${PANDORY_ENGINE:-docker}
+image=${PANDORY_IMAGE:-pandory1200-toolchain}
+usage() {
+  cat <<EOF
+Usage: pandory COMMAND
+  build                      build the toolchain image
+  setup PANDORY              extract the console's libraries; PANDORY is the downloaded
+                             Pandory1200 .zip, or the Pandory folder on a USB stick
+  demos                      build the examples into dist/, laid out for the USB stick
+  shell                      open a shell with the current directory at /work
+  exec CMD...                run a command there, e.g. pandory exec make
+  run BINARY [ARGS]          run an ARM binary under QEMU
+  check BINARY...            check that binaries will load on the console
+  package NAME BINARY [..]   build NAME.app
+EOF
+}
+command -v "$engine" >/dev/null || { echo "$engine is not installed. On Ubuntu: sudo apt install docker.io" >&2; exit 69; }
+in_container() {
+  local tty=()
+  [ -t 0 ] && [ -t 1 ] && tty=(-it)
+  [ -d "$here/device/link" ] || { echo "Run '$0 setup PANDORY' first." >&2; exit 69; }
+  exec "$engine" run --rm "${tty[@]}" --user "$(id -u):$(id -g)" -e HOME=/tmp \
+    -v "$PWD:/work" -v "$here/device:/opt/pandory/device:ro" -w /work "$image" "$@"
+}
+cmd=${1:-help}
+[ $# -eq 0 ] || shift
+case $cmd in
+  build) exec "$engine" build -t "$image" "$here" ;;
+  setup)
+    [ $# -eq 1 ] || { echo "usage: pandory setup PANDORY (the Pandory1200 .zip, or a Pandory folder)" >&2; exit 64; }
+    if [ -f "$1" ]; then
+      p=$(readlink -f "$1") to=/pandory.zip
+    else
+      p=$(cd "$1" && pwd) to=/pandory
+      [ -f "$p/.fs/pandory.sqxz" ] || { echo "No .fs/pandory.sqxz in $p" >&2; exit 66; }
+    fi
+    mkdir -p "$here/device"
+    exec "$engine" run --rm --user "$(id -u):$(id -g)" -e HOME=/tmp \
+      -v "$p:$to:ro" -v "$here/device:/opt/pandory/device" "$image" pandory-setup ;;
+  demos)
+    cd "$here"
+    in_container bash -euc '
+      make -C examples/hello clean hello
+      cmake -S examples/sdl-demo -B examples/sdl-demo/build -G Ninja
+      cmake --build examples/sdl-demo/build
+      mkdir -p dist/Pandory/.Apps/sdl-demo
+      cp examples/hello/hello dist/hello
+      cd dist/Pandory/.Apps/sdl-demo
+      pandory-package sdl-demo /work/examples/sdl-demo/build/sdl-demo' ;;
+  shell) in_container bash ;;
+  exec) in_container "$@" ;;
+  run) in_container pandory-run "$@" ;;
+  check) in_container pandory-check "$@" ;;
+  package) in_container pandory-package "$@" ;;
+  help|-h|--help) usage ;;
+  *) usage >&2; exit 64 ;;
+esac

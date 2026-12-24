@@ -1,0 +1,5 @@
+Name: glesv2
+Description: Pandory1200 device glesv2
+Version: 3.1
+Cflags: -I/opt/pandory/include
+Libs: -L/opt/pandory/device/link -lGLESv2

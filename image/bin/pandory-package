@@ -1,0 +1,42 @@
+#!/bin/bash
+# pandory-package NAME BINARY [FILE_OR_DIR...]: build NAME.app, the squashfs
+# format Pandory's "open" command runs. Extra files land beside the binary, and
+# the program starts in that (read-only) directory.
+set -euo pipefail
+[ $# -ge 2 ] || { echo "usage: pandory-package NAME BINARY [FILE_OR_DIR...]" >&2; exit 64; }
+name=$1 bin=$2
+shift 2
+[[ $name =~ ^[A-Za-z0-9._-]+$ ]] || { echo "NAME may use only letters, digits, . _ -" >&2; exit 64; }
+pandory-check "$bin"
+d=$(mktemp -d)
+trap 'rm -rf "$d"' EXIT
+chmod 755 "$d"  # apps may run as a non-root user
+mkdir "$d/bin"
+cp "$bin" "$d/bin/"
+[ $# -eq 0 ] || cp -r "$@" "$d/bin/"
+arm-linux-gnueabihf-strip "$d/bin/$(basename "$bin")"
+printf 'name=%s\nruntime=pandory-gcc10-v1\n' "$name" > "$d/app.conf"
+cat > "$d/AppRun" <<EOF
+#!/bin/sh
+set -eu
+if [ -n "\${DISPLAY:-}" ]; then
+    # Inside Xfce: X11 window, GPU through Pandory's EGL adapter.
+    export SDL_VIDEODRIVER=x11
+    export SDL_VIDEO_EGL_DRIVER=/usr/lib/libpandory-x11-egl.so
+    export SDL_VIDEO_GL_DRIVER=/usr/lib/libGLESv2.so
+    export PANDORY_X11_EGL_REAL=/usr/lib/libEGL.so
+else
+    # Full screen, straight to the Mali framebuffer.
+    export SDL_VIDEODRIVER=malifb
+fi
+export SDL_AUDIODRIVER=alsa
+db="\${APPDATADIR:-}/../../../gamecontrollerdb.txt"
+if [ -r "\$db" ]; then export SDL_GAMECONTROLLERCONFIG_FILE="\$db"; fi
+cd "\$APPDIR/bin"
+exec "./$(basename "$bin")" "\$@"
+EOF
+chmod -R a+rX "$d"
+chmod 755 "$d/AppRun" "$d/bin/$(basename "$bin")"
+rm -f "$name.app"
+mksquashfs "$d" "$name.app" -comp xz -b 131072 -all-root -no-xattrs -quiet -no-progress
+echo "Built $name.app. Copy it to Pandory/.Apps/$name/ on the USB stick, then run: open $name.app"

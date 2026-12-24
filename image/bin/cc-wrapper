@@ -1,0 +1,9 @@
+#!/bin/bash
+# Installed as arm-pandory-linux-gnueabihf-{gcc,g++,cpp}. Adds the console's CPU
+# flags, and puts its own SDL2/Mali libraries ahead of Debian's. EGL_NO_X11 stops
+# the EGL header needing X11: the console's Mali driver is a framebuffer build.
+P=/opt/pandory
+exec /usr/bin/arm-linux-gnueabihf-"${0##*-}" \
+  -mcpu=cortex-a53 -mfpu=neon-fp-armv8 -mfloat-abi=hard -marm -DEGL_NO_X11 \
+  -I$P/include -L$P/device/link -Wl,-rpath-link,$P/device/base/usr/lib:$P/device/base/lib \
+  "$@"

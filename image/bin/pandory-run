@@ -1,0 +1,7 @@
+#!/bin/bash
+# Run an ARM binary here under QEMU, against the console's real libraries.
+# Good for logic and loading; it does not emulate the GPU or the 3.10 kernel.
+set -euo pipefail
+[ $# -ge 1 ] || { echo "usage: pandory-run BINARY [ARG...]" >&2; exit 64; }
+pandory-check "$1" >&2
+exec qemu-arm-static -cpu max -L /opt/pandory/device/base "$@"

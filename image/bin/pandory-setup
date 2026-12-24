@@ -1,0 +1,41 @@
+#!/bin/bash
+# Copy the console's own libraries out of Pandory, mounted read-only as either the
+# folder /pandory or the release archive /pandory.zip, so programs link and test against the real ones.
+set -euo pipefail
+out=/opt/pandory/device
+rm -rf $out/base $out/desktop $out/link $out/.tmp
+mkdir -p $out/.tmp $out/link
+
+fs=/pandory/.fs/pandory.sqxz
+app="/pandory/.Apps/Xfce Desktop/Xfce Desktop.app"
+if [ -f /pandory.zip ]; then
+  fs=$out/.tmp/fs app=$out/.tmp/app
+  unzip -p /pandory.zip '*Pandory/.fs/pandory.sqxz' > $fs
+  unzip -p /pandory.zip '*Pandory/.Apps/Xfce Desktop/Xfce Desktop.app' > "$app"
+fi
+
+# Named paths only: no account files or kernel modules.
+unsquashfs -q -n -no-xattrs -d $out/base "$fs" \
+  '/lib/*.so*' '/usr/lib/*.so*' '/usr/lib/pandory-bluetooth/lib/*' /usr/share/alsa /etc/asound.conf >/dev/null &
+base=$!
+unsquashfs -q -n -no-xattrs -d $out/.tmp/d "$app" \
+  '/rootfs/lib/*.so*' '/rootfs/usr/lib/*.so*' /rootfs/usr/share/alsa >/dev/null &
+desk=$!
+wait $base
+wait $desk
+mv $out/.tmp/d/rootfs $out/desktop
+rm -rf $out/.tmp
+
+# Link directory. Leaves out glibc: the device's libc.so is a linker script with
+# absolute paths, and the cross compiler has the matching glibc already. Adds
+# the unversioned names that -lfoo needs.
+cd $out/link
+for f in ../base/usr/lib/*.so*; do
+  n=${f##*/}
+  ln -sf "$f" "$n"
+  plain=${n%%.so*}.so
+  [ -e "$plain" ] || ln -sf "$f" "$plain"
+done
+ln -sf ../base/usr/lib/libSDL2_image-2.0.so.0 libSDL2_image.so
+ln -sf ../base/usr/lib/libSDL2_ttf-2.0.so.0 libSDL2_ttf.so
+echo "Device libraries ready."

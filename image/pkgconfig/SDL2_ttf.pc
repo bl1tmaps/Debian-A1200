@@ -1,0 +1,5 @@
+Name: SDL2_ttf
+Description: Pandory1200 device SDL2_ttf
+Version: 2.0.15
+Cflags: -I/opt/pandory/include/SDL2 -D_REENTRANT
+Libs: -L/opt/pandory/device/link -lSDL2_ttf -lSDL2

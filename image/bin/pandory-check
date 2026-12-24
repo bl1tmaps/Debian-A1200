@@ -1,0 +1,30 @@
+#!/bin/bash
+# Will this binary load on the console? Checks architecture, float ABI, library
+# availability and symbol versions in both places programs run: "base" (the
+# full-screen terminal, SSH, .app files) and "desktop" (inside Xfce).
+set -uo pipefail
+[ $# -ge 1 ] || { echo "usage: pandory-check BINARY..." >&2; exit 64; }
+D=/opt/pandory/device
+[ -d $D/base ] || { echo "Run './pandory setup PANDORY' first." >&2; exit 69; }
+find_lib() { local d; for d in lib usr/lib; do [ -e "$D/$1/$d/$2" ] && { echo "$D/$1/$d/$2"; return 0; }; done; return 1; }
+rc=0
+for bin; do
+  h=$(readelf -hA "$bin" 2>/dev/null) || { echo "$bin: not an ELF file"; rc=1; continue; }
+  if ! grep -q 'Machine: *ARM$' <<<"$h"; then echo "$bin: FAIL, not 32-bit ARM"; rc=1; continue; fi
+  if ! grep -q 'Tag_ABI_VFP_args: VFP' <<<"$h"; then echo "$bin: FAIL, not hard-float"; rc=1; continue; fi
+  needed=$(readelf -d "$bin" | sed -n 's/.*(NEEDED).*\[\(.*\)\]/\1/p')
+  if [ -z "$needed" ]; then echo "$bin: OK (static)"; continue; fi
+  versions=$(readelf -VW "$bin" | awk '/Version needs section/{n=1;next} /^Version|^$/{n=0} n&&/File:/{for(i=1;i<NF;i++)if($i=="File:")f=$(i+1)} n&&/Name:/&&!/File:/{for(i=1;i<NF;i++)if($i=="Name:")print f,$(i+1)}')
+  for where in base desktop; do
+    bad=
+    for l in $needed; do find_lib $where "$l" >/dev/null || bad+=" missing:$l"; done
+    while read -r l v; do
+      [ -n "$l" ] || continue
+      p=$(find_lib $where "$l") || continue
+      defs=$(readelf -VW "$p" | awk '/Version definition section/{n=1;next} /^Version|^$/{n=0} n')
+      grep -qE "Name: ${v//./\\.}\$" <<<"$defs" || bad+=" $l-too-old-for:$v"
+    done <<<"$versions"
+    if [ -z "$bad" ]; then echo "$bin: OK on $where"; else echo "$bin: FAIL on $where:$bad"; [ $where = base ] && rc=1; fi
+  done
+done
+exit $rc
