@@ -18,7 +18,7 @@ echo 'Acquire::Retries "5";' > /etc/apt/apt.conf.d/80-retries
 dpkg --add-architecture armhf
 apt-get update
 apt-get install -y --no-install-recommends \
-  crossbuild-essential-armhf cmake ninja-build autoconf automake libtool \
+  crossbuild-essential-armhf g++ cmake ninja-build autoconf automake libtool \
   pkg-config git ca-certificates curl file unzip squashfs-tools qemu-user-static \
   zlib1g-dev:armhf libpng-dev:armhf libasound2-dev:armhf \
   libncurses-dev:armhf libfreetype-dev:armhf

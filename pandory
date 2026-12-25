@@ -3,6 +3,8 @@
 set -euo pipefail
 here=$(cd "$(dirname "$(readlink -f "$0")")" && pwd)
 engine=${PANDORY_ENGINE:-docker}
+# On a Mac without Docker, Apple's "container" does the same job.
+if [ -z "${PANDORY_ENGINE:-}" ] && ! command -v docker >/dev/null && command -v container >/dev/null; then engine=container; fi
 image=${PANDORY_IMAGE:-pandory1200-toolchain}
 usage() {
   cat <<EOF
@@ -16,6 +18,8 @@ Usage: pandory COMMAND
   run BINARY [ARGS]          run an ARM binary under QEMU
   check BINARY...            check that binaries will load on the console
   package NAME BINARY [..]   build NAME.app
+  tools                      build gcc, ninja, cmake, zsh, python, lua and nvim to run on
+                             the console, into dist/pandory-tools/
 EOF
 }
 command -v "$engine" >/dev/null || { echo "$engine is not installed. On Ubuntu: sudo apt install docker.io" >&2; exit 69; }
@@ -23,13 +27,13 @@ in_container() {
   local tty=()
   [ -t 0 ] && [ -t 1 ] && tty=(-it)
   [ -d "$here/device/link" ] || { echo "Run '$0 setup PANDORY' first." >&2; exit 69; }
-  exec "$engine" run --rm "${tty[@]}" --user "$(id -u):$(id -g)" -e HOME=/tmp \
+  exec "$engine" run --rm --platform linux/amd64 ${tty[@]+"${tty[@]}"} --user "$(id -u):$(id -g)" -e HOME=/tmp \
     -v "$PWD:/work" -v "$here/device:/opt/pandory/device:ro" -w /work "$image" "$@"
 }
 cmd=${1:-help}
 [ $# -eq 0 ] || shift
 case $cmd in
-  build) exec "$engine" build -t "$image" "$here" ;;
+  build) exec "$engine" build --platform linux/amd64 -t "$image" "$here" ;;
   setup)
     [ $# -eq 1 ] || { echo "usage: pandory setup PANDORY (the Pandory1200 .zip, or a Pandory folder)" >&2; exit 64; }
     if [ -f "$1" ]; then
@@ -39,7 +43,7 @@ case $cmd in
       [ -f "$p/.fs/pandory.sqxz" ] || { echo "No .fs/pandory.sqxz in $p" >&2; exit 66; }
     fi
     mkdir -p "$here/device"
-    exec "$engine" run --rm --user "$(id -u):$(id -g)" -e HOME=/tmp \
+    exec "$engine" run --rm --platform linux/amd64 --user "$(id -u):$(id -g)" -e HOME=/tmp \
       -v "$p:$to:ro" -v "$here/device:/opt/pandory/device" "$image" pandory-setup ;;
   demos)
     cd "$here"
@@ -56,6 +60,15 @@ case $cmd in
   run) in_container pandory-run "$@" ;;
   check) in_container pandory-check "$@" ;;
   package) in_container pandory-package "$@" ;;
+  tools)
+    # Doesn't need the console's libraries. Sources and build trees are kept in a volume, on
+    # a Linux filesystem: a Mac's ignores case, which breaks the kernel headers.
+    vol=pandory-tools-build limits=()
+    "$engine" volume inspect $vol >/dev/null 2>&1 || "$engine" volume create $vol >/dev/null
+    if [ "$engine" = container ]; then limits=(-c "$(($(sysctl -n hw.ncpu) - 2))" -m 10G); fi
+    mkdir -p "$here/dist"
+    exec "$engine" run --rm --platform linux/amd64 ${limits[@]+"${limits[@]}"} -e OWNER="$(id -u):$(id -g)" \
+      -v $vol:/cache -v "$here/native:/native:ro" -v "$here/dist:/out" "$image" bash /native/build.sh ;;
   help|-h|--help) usage ;;
   *) usage >&2; exit 64 ;;
 esac
