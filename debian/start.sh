@@ -16,7 +16,7 @@ stage=/tmp/debian
 root=$stage/root
 xroot=$stage/xapp/rootfs
 log=$stage/debian.log
-server='''' unshare='' vt='' code=1
+server='' network='' unshare='' vt='' code=1
 
 # One at a time, and never together with Pandory's own desktop.
 exec 8>/tmp/pandory-desktop-display7.lockfile
@@ -60,6 +60,7 @@ cleanup() {
     kill -KILL $($bb pgrep -P "$unshare") 2>/dev/null
     wait "$unshare" 2>/dev/null
   fi
+  end "$network"
   end "$server"
   $bb sync
   # Newest first. This includes what Debian mounted itself.
@@ -140,6 +141,14 @@ if [ ! -e /dev/fuse ] && [ -f /lib/modules/fuse.ko ]; then
 fi
 # Share the sound card with the firmware's mixer, as Pandory's desktop does.
 [ "${PANDORY_HDF_CAPLESS:-0}" = 1 ] || /usr/libexec/pandory-audio-share share || echo 'debian: sound is not shared'
+
+# --- phones and network adapters plugged in later ---
+# The console's kernel has no driver for Android's USB tethering, so bring one (see tether/).
+if [ -f "$here/usb-tether.ko" ] && [ ! -d /sys/module/usb_tether ]; then
+  $bb insmod "$here/usb-tether.ko" || echo 'debian: no USB tethering'
+fi
+$bb sh "$here/usb-network" "$stage/network" 8>&- &
+network=$!
 
 # --- start Debian ---
 echo 'debian: starting init'

@@ -94,7 +94,7 @@ install -m 755 "$rootfs/static/sbin/e2fsck.static" "$app/e2fsck"
 rm -rf "${rootfs:?}/static"
 arm-linux-gnueabihf-gcc -O2 -Wall -static -o "$app/loopattach" $here/loopattach.c
 arm-linux-gnueabihf-strip "$app/loopattach"
-cp $here/start.sh "$app/start.sh"
+cp $here/start.sh $here/usb-network "$app/"
 # No features newer than the console's kernel (3.10).
 rm -f "$app/debian.img"
 truncate -s "$size" "$work/debian.img"

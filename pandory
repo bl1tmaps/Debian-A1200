@@ -12,6 +12,8 @@ Usage: pandory COMMAND
   debian PANDORY             build the Debian desktop and its THEA1200 menu entry into dist/;
                              PANDORY is the downloaded Pandory1200 .zip, or the Pandory
                              folder on a USB stick
+  tether                     build only the USB tethering driver, and put it into dist/ with
+                             the start scripts, to update a stick without replacing its disk
 
 Cross toolchain (docs/cross-toolchain.md):
   build                      build the toolchain image
@@ -28,6 +30,13 @@ Cross toolchain (docs/cross-toolchain.md):
 EOF
 }
 command -v "$engine" >/dev/null || { echo "$engine is not installed. On Ubuntu: sudo apt install docker.io" >&2; exit 69; }
+tether() { # the driver, see debian/tether/build.sh
+  local limits=()
+  if [ "$engine" = container ]; then limits=(-c "$(($(sysctl -n hw.ncpu) - 2))" -m 6G); fi
+  mkdir -p "$here/dist"
+  "$engine" run --rm ${limits[@]+"${limits[@]}"} -e OWNER="$(id -u):$(id -g)" \
+    -v "$here/debian:/debian:ro" -v "$here/dist:/out" debian:bookworm-slim bash /debian/tether/build.sh
+}
 in_container() {
   local tty=()
   [ -t 0 ] && [ -t 1 ] && tty=(-it)
@@ -74,6 +83,9 @@ case $cmd in
     mkdir -p "$here/dist"
     exec "$engine" run --rm --platform linux/amd64 ${limits[@]+"${limits[@]}"} -e OWNER="$(id -u):$(id -g)" \
       -v $vol:/cache -v "$here/native:/native:ro" -v "$here/dist:/out" "$image" bash /native/build.sh ;;
+  tether)
+    tether
+    cp "$here/debian/start.sh" "$here/debian/usb-network" "$here/dist/Pandory/.Apps/Debian/" ;;
   debian)
     [ $# -eq 1 ] || { echo "usage: pandory debian PANDORY (the Pandory1200 .zip, or a Pandory folder)" >&2; exit 64; }
     if [ -f "$1" ]; then
@@ -86,6 +98,7 @@ case $cmd in
     rights=(--privileged)
     if [ "$engine" = container ]; then rights=(--cap-add ALL -c "$(($(sysctl -n hw.ncpu) - 2))" -m 8G); fi
     mkdir -p "$here/dist"
+    [ -n "${MENU_ONLY:-}" ] || tether
     exec "$engine" run --rm "${rights[@]}" -e OWNER="$(id -u):$(id -g)" -e DEBIAN_SIZE="${DEBIAN_SIZE:-4G}" -e MENU_ONLY="${MENU_ONLY:-}" \
       -v "$from:$to:ro" -v "$here/debian:/debian:ro" -v "$here/dist:/out" debian:trixie-slim bash /debian/build.sh ;;
   help|-h|--help) usage ;;
