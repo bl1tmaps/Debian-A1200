@@ -1,0 +1,43 @@
+#!/bin/sh
+# Gets an address for a phone or network adapter that is plugged in while Debian runs.
+#
+# Pandory only does this for eth0, and only if it is there within 20 seconds of starting. A
+# tethered phone comes later and is usually called usb0. Started by start.sh, inside Pandory's
+# own root: its DHCP script sets the address, route and name servers, and its DNS relay passes
+# the name servers on to Debian.
+bb=/bin/busybox
+run=${1:-/tmp/debian/network}
+net=/sys/class/net
+$bb mkdir -p "$run"
+stop() { # NAME
+  read -r pid <"$run/$1" && kill "$pid" 2>/dev/null && wait "$pid" 2>/dev/null
+  $bb rm -f "$run/$1"
+}
+trap 'for f in "$run"/*; do [ ! -f "$f" ] || stop "${f##*/}"; done; exit 0' HUP INT TERM
+
+while :; do
+  for f in "$run"/*; do
+    [ -f "$f" ] || continue
+    name=${f##*/}
+    read -r pid <"$f"
+    if [ ! -e "$net/$name" ]; then
+      echo "network: $name is gone"
+      stop "$name"
+    elif ! kill -0 "$pid" 2>/dev/null; then
+      $bb rm -f "$f"   # start again below
+    fi
+  done
+  for device in "$net"/usb[0-9]* "$net"/eth[0-9]*; do
+    name=${device##*/}
+    [ -e "$device" ] && [ ! -e "$run/$name" ] || continue
+    # Pandory may already be looking after this one.
+    ! $bb pgrep -f "udhcpc .*-i $name( |\$)" >/dev/null || continue
+    $bb ifconfig "$name" up || continue
+    echo "network: asking for an address on $name"
+    # Not "busybox udhcpc": the DNS relay finds it by its process name.
+    /bin/udhcpc -f -i "$name" -s /etc/udhcpc.script >/dev/null 2>&1 &
+    echo $! >"$run/$name"
+  done
+  $bb sleep 2 &
+  wait $!   # so that a signal is handled at once
+done
