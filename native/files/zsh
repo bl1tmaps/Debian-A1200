@@ -1,0 +1,5 @@
+#!/bin/sh
+# Starts zsh with the tools folder set up, whichever way it is launched.
+PANDORY_TOOLS=$(cd "$(dirname "$0")/.." && pwd)
+. "$PANDORY_TOOLS/env.sh"
+exec "$PANDORY_TOOLS/libexec/zsh" "$@"

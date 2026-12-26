@@ -1,0 +1,7 @@
+# Debian runs beside the console's own Linux, so there's no hardware to set up (rcS) and
+# nothing to unmount or power off (rc 0 and 6). "poweroff" goes back to THEA1200's menu.
+id:2:initdefault:
+si::sysinit:/usr/local/sbin/pandory-sysinit
+l2:2:wait:/etc/init.d/rc 2 >/var/log/rc.log 2>&1
+x:2:once:/usr/local/sbin/pandory-desktop
+l0:016:wait:/usr/local/sbin/pandory-stop

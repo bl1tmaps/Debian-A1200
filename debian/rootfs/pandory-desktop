@@ -1,0 +1,6 @@
+#!/bin/sh
+# Runs the desktop as the normal user. Logging out shuts Debian down.
+exec >/var/log/desktop.log 2>&1
+su -l pandory -c 'export DISPLAY=:7 XDG_RUNTIME_DIR=/run/user/1000; exec dbus-run-session -- startxfce4'
+echo "desktop ended: $?"
+init 0
