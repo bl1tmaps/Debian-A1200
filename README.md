@@ -23,16 +23,52 @@ sudo apt install docker.io
 sudo usermod -aG docker $USER
 ```
 
-## Build it
+## Get Pandory's files
 
-Download the main `Pandory1200-….zip` from <https://teampandory.itch.io/pandory1200> (not the
-extras; it's free, behind a "name your own price" page) and give the build its path:
+The build needs files from Pandory1200, which is Team Pandory's work and isn't in this repository.
+Get them in one of two ways:
+
+**Download the zip** (about 2 GB, free):
+
+1. Open <https://teampandory.itch.io/pandory1200> and click **Download Now**. "Name your own
+   price" can be 0.
+2. In the file list, take **`Pandory1200-<date>-v1.zip`**, the first one. You don't need the
+   ones marked `[Extra]`. It's an external download, so the browser goes to another site for it.
+3. Don't unpack it. Move it to a folder called `device` in this repository:
+
+   ```bash
+   mkdir -p device
+   mv ~/Downloads/Pandory1200-*.zip device/
+   ```
+
+**Or use your Pandory stick:** plug it in and use its `Pandory` folder wherever the zip is
+mentioned below, such as `/Volumes/STICK/Pandory`. The build only reads it.
+
+Use the version that is on your stick. This was built with `Pandory1200-20261223-v1.zip`; a
+different version may stop the build with a message that something in it has changed.
+
+### Don't commit or share them
+
+Git ignores `device/` and `dist/`, and also any Pandory zip, `.hdf`, `.sqxz` or `.app` file
+elsewhere in the repository. So a normal `git add` leaves them out; don't force it with `-f`. To
+check, this must print nothing:
 
 ```bash
-./pandory debian ~/Downloads/Pandory1200-20261223-v1.zip
+git ls-files device dist '*.zip' '*.hdf' '*.sqxz' '*.app'
 ```
 
-The `Pandory` folder on your stick works in place of the zip. The result is in `dist/Pandory/`:
+- The zip and the stick's files are Team Pandory's. Link to their page instead of passing them on.
+- `dist/Pandory/Debian Desktop.hdf` contains Pandory's loader, whose licence doesn't allow sharing
+  changed copies.
+- `device/` also gets ARM's proprietary Mali driver if you set up the cross toolchain.
+
+## Build it
+
+```bash
+./pandory debian device/Pandory1200-20261223-v1.zip
+```
+
+The result is in `dist/Pandory/`:
 
 | File | What it is |
 |---|---|
@@ -137,14 +173,6 @@ What you build runs in Debian. Two things still need the separate
   down, both with and without the rights that newer firmware removes.
 - Installing and running the tools under [Develop on it](#develop-on-it), also under QEMU.
 - Not checked yet: sound on the console, and building on a Linux PC with Docker.
-
-## Don't publish
-
-- `Debian Desktop.hdf` contains Pandory's loader, whose licence doesn't allow sharing changed
-  copies.
-- `device/`, made by the cross toolchain, contains ARM's proprietary Mali driver.
-
-Git ignores `dist/` and `device/`. Only scripts, configuration and examples are in this repository.
 
 ## Without Debian
 

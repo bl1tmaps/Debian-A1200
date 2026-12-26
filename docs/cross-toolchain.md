@@ -38,8 +38,8 @@ Only scripts, configuration and examples are here. Everything else is fetched:
 | SDL2 2.0.9 headers | libsdl.org, checksum verified | `./pandory build` |
 | Console libraries, including ARM's proprietary Mali driver | [Pandory1200 by Team Pandory](https://teampandory.itch.io/pandory1200) | Download the zip, then `./pandory setup` |
 
-The Pandory zip is the one manual download: it is free, but itch.io puts it behind a
-"name your own price" page. `setup` copies the libraries it needs into `device/`, which
+The Pandory zip is the one manual download; see
+[Get Pandory's files](../README.md#get-pandorys-files). `setup` copies the libraries it needs into `device/`, which
 git ignores. Don't publish `device/`, or a Docker image with it added.
 
 ## Recreate the environment
@@ -65,11 +65,10 @@ A Mac with Apple silicon works too, with Apple's `container` instead of Docker: 
    ./pandory build
    ```
 
-3. Download the main `Pandory1200-….zip` from
-   <https://teampandory.itch.io/pandory1200> (not the extras), and give `setup` its path:
+3. [Get Pandory's files](../README.md#get-pandorys-files), and give `setup` the zip:
 
    ```bash
-   ./pandory setup ~/Downloads/Pandory1200-20261223-v1.zip
+   ./pandory setup device/Pandory1200-20261223-v1.zip
    ```
 
    The `Pandory` folder from an existing Pandory USB stick works too. Repeat this step

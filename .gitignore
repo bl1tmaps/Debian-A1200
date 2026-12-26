@@ -1,6 +1,10 @@
 # Console libraries copied by "./pandory setup", including ARM's proprietary
 # Mali driver. Never commit these.
 /device/
+# Pandory's own files, wherever they end up. Not ours to share.
+Pandory1200*.zip
+*.hdf
+*.sqxz
 # Build output
 /dist/
 build/
