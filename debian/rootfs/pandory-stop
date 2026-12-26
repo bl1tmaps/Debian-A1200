@@ -1,0 +1,6 @@
+#!/bin/sh
+# Runlevel 0 and 6. The start script outside sees the file and removes our process tree.
+kill -TERM -1
+sleep 2
+sync
+: >/run/pandory-stopped

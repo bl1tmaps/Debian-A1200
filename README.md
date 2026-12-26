@@ -1,244 +1,154 @@
-# Pandory1200 cross toolchain
+# Debian for THEA1200
 
-Builds native programs for THEA1200 running Pandory, from an x86-64 PC with Docker.
+Builds a Debian 12 desktop for THEA1200 with [Pandory1200](https://teampandory.itch.io/pandory1200).
+It runs from the Pandory USB stick and starts from the console's own menu. You get Xfce, `apt`,
+`sudo` and a normal writable disk, so you can install compilers and other tools and work on the
+console itself.
 
-## Target
+The console's firmware isn't changed. Take the stick out and it's a normal THEA1200 again.
 
-| | | Where this comes from |
-|---|---|---|
-| CPU | ARM Cortex-A53, ARMv8 | Compiler settings recorded in the Pandory image |
-| Userland | 32-bit ARM hard-float (`armhf`) | Every Pandory binary |
-| Kernel | Linux 3.10.65, 64-bit | Kernel module version strings |
-| SoC | Allwinner (`sunxi`), exact chip not named | Kernel config |
-| GPU | ARM Mali-T720, OpenGL ES 3.1, framebuffer driver | Pandory's on-device log |
-| C / C++ libraries | glibc 2.31, libstdc++ 3.4.28 | Pandory image |
-| SDL | Custom SDL2 2.0.9 with a `malifb` video driver | Pandory image |
+## What you need
 
-The image is Debian 11 because it has the same glibc and libstdc++ versions.
-Programs built on a newer distribution will usually refuse to start on the console.
+- THEA1200 with a working Pandory USB stick. The stick must be **exFAT**, because the disk image
+  is too big for FAT32, and have a little over 4 GB free.
+- Pandory's `Xfce Desktop.app` on the stick. Debian uses its display driver.
+- A Mac with Apple silicon and Apple's `container`, or a Linux PC with Docker.
+- About 10 GB of free disk space and an internet connection.
 
-## What isn't in this repository
-
-Only scripts, configuration and examples are here. Everything else is fetched:
-
-| Item | Source | How |
-|---|---|---|
-| Debian 11 base image | Docker Hub, pinned by digest | `./pandory build` |
-| GCC 10, build tools, headers | snapshot.debian.org, pinned to 2026-08-24 | `./pandory build` |
-| SDL2 2.0.9 headers | libsdl.org, checksum verified | `./pandory build` |
-| Console libraries, including ARM's proprietary Mali driver | [Pandory1200 by Team Pandory](https://teampandory.itch.io/pandory1200) | Download the zip, then `./pandory setup` |
-
-The Pandory zip is the one manual download: it is free, but itch.io puts it behind a
-"name your own price" page. `setup` copies the libraries it needs into `device/`, which
-git ignores. Don't publish `device/`, or a Docker image with it added.
-
-## Recreate the environment
-
-You need an x86-64 Linux PC, about 3 GB of disk space, an internet
-connection, and Pandory1200 (step 3).
-
-A Mac with Apple silicon works too, with Apple's `container` instead of Docker: run
-`container system start` once, then start at step 2. The `pandory` script finds it.
-
-1. Install Docker (Ubuntu shown), then log out and back in. Membership of the
-   `docker` group is equivalent to root access.
-
-   ```bash
-   sudo apt install docker.io
-   sudo usermod -aG docker $USER
-   ```
-
-2. Build the compiler image. Everything is pinned to one dated Debian snapshot, so
-   rebuilding later gives the same versions.
-
-   ```bash
-   ./pandory build
-   ```
-
-3. Download the main `Pandory1200-….zip` from
-   <https://teampandory.itch.io/pandory1200> (not the extras), and give `setup` its path:
-
-   ```bash
-   ./pandory setup ~/Downloads/Pandory1200-20261223-v1.zip
-   ```
-
-   The `Pandory` folder from an existing Pandory USB stick works too. Repeat this step
-   after a Pandory update.
-
-4. Build the demos. The results go in `dist/`.
-
-   ```bash
-   ./pandory demos
-   ```
-
-## Copy programs to the Pandory USB stick
-
-`./pandory demos` lays `dist/` out exactly like the USB stick:
-
-```
-dist/hello                                    -> top of the stick
-dist/Pandory/.Apps/sdl-demo/sdl-demo.app      -> Pandory/.Apps/sdl-demo/ on the stick
-```
-
-1. Shut down the console, move its Pandory stick to the PC, and open it once in the
-   file manager so it mounts. Find its path:
-
-   ```bash
-   ls /run/media/$USER
-   ```
-
-2. Set that path (replace `STICK`) and check it is the right stick. This must list
-   `pandory.sqxz`; if it doesn't, stop.
-
-   ```bash
-   USB="/run/media/$USER/STICK"
-   ls "$USB/Pandory/.fs"
-   ```
-
-3. Copy. The `/.` matters: it merges into the existing folders and leaves Pandory's
-   own files alone.
-
-   ```bash
-   cp -rv dist/. "$USB/"
-   ```
-
-4. Finish writing and unmount before unplugging:
-
-   ```bash
-   sync
-   umount "$USB"
-   ```
-
-With a file manager instead: press Ctrl+H to show hidden folders (`.Apps` is one), copy
-`dist`'s contents to the top of the stick, and choose **Merge**, never Replace.
-
-For your own programs, copy a command-line binary anywhere on the stick, and a package to
-a folder of the same name:
+On a Mac, run `container system start` once. On Ubuntu, install Docker, then log out and back in
+(membership of the `docker` group is equivalent to root access):
 
 ```bash
-mkdir -p "$USB/Pandory/.Apps/NAME"
-cp NAME.app "$USB/Pandory/.Apps/NAME/"
+sudo apt install docker.io
+sudo usermod -aG docker $USER
 ```
 
-## Run them on the console
+## Build it
 
-Put the stick back, start **Start Terminal (Linux)** from the console's menu, and run:
-
-```
-/run/media/usb/hello
-open sdl-demo.app
-```
-
-`hello` prints the kernel, glibc version and core count. `sdl-demo` shows an orange
-square on dark blue; move it with a controller or the arrow keys, and quit with
-Start or Escape.
-
-If the demo doesn't appear, save its messages and read the file on the PC:
-
-```
-open sdl-demo.app > /run/media/usb/sdl-demo.log 2>&1
-```
-
-## Build your own programs
-
-The current directory appears in the container as `/work`. With this repository's
-`pandory` script on your `PATH`:
+Download the main `Pandory1200-….zip` from <https://teampandory.itch.io/pandory1200> (not the
+extras; it's free, behind a "name your own price" page) and give the build its path:
 
 ```bash
-pandory exec make
-pandory run ./myprogram
-pandory package myprogram ./myprogram
+./pandory debian ~/Downloads/Pandory1200-20261223-v1.zip
 ```
 
-- `CC`, `CXX` and the CMake toolchain file are already set.
-- For autotools: `./configure --host=arm-pandory-linux-gnueabihf`.
-- `pandory check BINARY` reports missing libraries or symbols, separately for the
-  full-screen environment (`base`) and Xfce (`desktop`), which ship different libraries.
-- `pandory run` uses QEMU with the console's libraries. It doesn't emulate the GPU
-  or the 3.10 kernel, so graphics and newer system calls need testing on the console.
+The `Pandory` folder on your stick works in place of the zip. The result is in `dist/Pandory/`:
 
-## Tools that run on the console
+| File | What it is |
+|---|---|
+| `Debian Desktop.hdf`, `Debian Desktop.cfg` | the menu entry |
+| `.Apps/Debian/debian.img` | Debian's disk, 4 GB |
+| `.Apps/Debian/start.sh`, `loopattach`, `e2fsck` | start Debian, and check its disk first |
 
-`./pandory tools` builds these to run on the console itself, for example in an Xfce
-terminal. It doesn't need Pandory's zip or `./pandory setup`, only the image from
-`./pandory build`.
+Two settings go in front of the command:
 
-| Tool | Version | Linking |
-|---|---|---|
-| gcc, g++ (with binutils) | 10.5.0 (2.46.1) | fully static |
-| ninja | 1.13.2 | fully static |
-| cmake | 4.5.2 | fully static |
-| zsh | 5.9.3 | fully static |
-| python, pip | 3.14.11 | needs only the console's glibc |
-| lua | 5.4.9 | needs only the console's glibc |
-| nvim | 0.13.0 | needs only the console's glibc |
+- `DEBIAN_SIZE=8G` makes a bigger disk.
+- `MENU_ONLY=1` rebuilds only the menu entry, not the disk.
 
-The last three aren't fully static because a static program can't load `.so` files. That
-would rule out compiled Python and Lua modules and Neovim's syntax parsers.
+## Install it
+
+Copy the files to the same places on the stick, next to Pandory's own. On a Mac, with the stick's
+name for `STICK`:
 
 ```bash
-./pandory tools
+USB="/Volumes/STICK"
+ls "$USB/Pandory/.fs/pandory.sqxz"     # if this fails, it's the wrong stick: stop
+cp -Rv "dist/Pandory/Debian Desktop.hdf" "dist/Pandory/Debian Desktop.cfg" "$USB/Pandory/"
+mkdir -p "$USB/Pandory/.Apps/Debian"
+cp -Rv dist/Pandory/.Apps/Debian/. "$USB/Pandory/.Apps/Debian/"
+diskutil eject "$USB"
 ```
 
-The result is `dist/pandory-tools/`, about 280 MB. An interrupted build carries on where it
-stopped. Sources and build trees (about 9 GB) are kept in a Docker volume,
-`pandory-tools-build`; delete it to get the space back, or to rebuild everything. If you
-built the image before `tools` existed, run `./pandory build` again first.
+On Linux the stick is usually at `/run/media/$USER/STICK` or `/media/$USER/STICK`; finish with
+`sync` and `umount "$USB"`.
 
-Copy the folder to the stick as described above. That is about 9,000 small files, so it can
-take a while. It can sit at any path, and works on FAT because it contains no symlinks.
-Then, in a terminal on the console, check it once:
+- **This replaces a Debian disk that is already there, with everything saved in it.** To update
+  only the menu entry, copy just the `.hdf` and `.cfg`.
+- Keep the names and places. The menu entry looks for itself as `Pandory/Debian Desktop.hdf`.
+- `.Apps` is a hidden folder. In Finder press Cmd+Shift+., in a Linux file manager Ctrl+H.
 
+## Use it
+
+Start **Debian Desktop** from the `Pandory` folder in the console's menu.
+
+- You are the user `pandory`. `sudo` needs no password.
+- The stick is at `/run/media/usb`.
+- Pandory runs the network, so set up Wi-Fi there.
+- To stop, log out of Xfce or run `sudo poweroff`. Debian shuts down and the menu returns. Always
+  do this before switching off or pulling the stick.
+
+## Develop on it
+
+Install what you need in a terminal on the console:
+
+```bash
+sudo apt update
+sudo apt install build-essential git cmake ninja-build zsh python3-pip python3-venv lua5.4 neovim
 ```
-sh /run/media/usb/pandory-tools/selftest.sh
-```
 
-Either start the included zsh, which sets everything up:
+That gives you gcc 12.2, CMake 3.25, ninja 1.11, zsh 5.9, Python 3.11, Lua 5.4 and Neovim 0.7. It
+takes about 630 MB, and leaves about 2.5 GB free on the 4 GB disk.
 
-```
-/run/media/usb/pandory-tools/bin/zsh
-```
+For libraries, install their `-dev` package, such as `libsdl2-dev`. Programs are built for
+32-bit ARM (`armhf`).
 
-or load the tools into the shell you already have (add this line to `~/.bashrc` or
-`~/.profile` to make it permanent):
+What you build runs in Debian. Two things still need the separate
+[cross toolchain](docs/cross-toolchain.md):
 
-```
-. /run/media/usb/pandory-tools/env.sh
-```
+- **Pandory apps** (`NAME.app`), and other programs that use Pandory's own libraries, which are
+  older than Debian's. A simple command-line program also runs there if you link it with `-static`.
+- **The GPU.** Debian's programs draw without it, and OpenGL would be very slow.
 
-`env.sh` puts `bin` on `PATH`, and tells zsh, Lua and Python where their files are. Only
-adding `bin` to `PATH` is enough for gcc, ninja and nvim.
+## If something goes wrong
 
-Good to know:
+- **It returns to the menu straight away:** put the stick in the computer and read `menu.log` and
+  `debian.log` in `Pandory/.Apps/Debian/`. After a failure, `debian.log` includes kernel messages
+  and Debian's own logs.
+- **The screen stays black:** wait a minute before switching off, so that the log is saved.
+- **"The disk image needs a manual check":** copy `debian.img` to the stick again, or repair it
+  on a Linux PC with `e2fsck -f debian.img`. Don't cut or shrink the file. Its last block is a
+  marker: without it, the console's exFAT driver ignores empty space at the end and sees a
+  broken disk.
+- **A package can't be configured:** newer firmware takes some rights away from root, including
+  changing file owners. Debian ignores failed owner changes there so that most packages install,
+  but a service that must own its files may not. The exim4 mail server is one; remove it with
+  `sudo apt purge exim4-daemon-light`, or `apt` keeps reporting it.
+- **Starting services:** there is no systemd, which needs a newer kernel. Use
+  `sudo service NAME start`.
 
-- gcc has the glibc 2.31 headers but no others. For SDL2, zlib and so on, copy the headers
-  over or cross-compile on the PC. Programs it builds also run elsewhere on the console.
-- gcc has no link-time optimisation (`-flto`), which needs plugins.
-- There is no `make`, so `env.sh` makes ninja CMake's default generator.
-- Python has no tkinter, GNU dbm or zstd modules. `pip install` works, and builds C
-  extensions with the included gcc.
-- On a FAT stick use `python -m venv --copies`, as FAT has no symlinks.
-- The self-test passes on 32-bit ARM Debian 11 under QEMU, also with every system call newer
-  than Linux 3.10 disabled. A real console is still the only full test.
-- Versions and checksums are in `native/sources.txt`; the build is `native/build.sh`.
+## How it works
 
-## Notes on running programs
+- **Menu entry.** `debian/make-hdf.py` makes it from Pandory's `Pandory Desktop (Linux).hdf`. The
+  loader in it opens the HDF by a built-in path and runs a script stored in it on the console's
+  Linux. Both are changed to Debian's.
+- **Start.** Pandory sets up the stick and network, and `debian/start.sh` starts Debian from
+  `debian.img` with its own init (sysvinit) and process tree.
+- **Kernel.** The console's own kernel, Linux 3.10.65, keeps running. Replacing it with `kexec`
+  isn't possible: 64-bit ARM got that in Linux 4.8. A new kernel would also lose the vendor's
+  drivers for the display, GPU and USB.
+- **Screen.** It belongs to the X server in Pandory's `Xfce Desktop.app`, which knows the Mali
+  display driver. Debian's programs connect to it.
+- **Disk.** `debian/build.sh` makes it with `mmdebstrap`; the list of packages is in there.
 
-The USB stick is mounted executable, at `/run/media/usb`.
+## What has been tested
 
-Packages are read-only while running, so write saves to the folder in `$APPDATADIR`.
+- It starts on a real THEA1200 (kernel 3.10.65), from a menu entry built on a Mac.
+- Under QEMU, with system calls newer than Linux 3.10 disabled: starting, the desktop and shutting
+  down, both with and without the rights that newer firmware removes.
+- Installing and running the tools under [Develop on it](#develop-on-it), also under QEMU.
+- Not checked yet: sound on the console, and building on a Linux PC with Docker.
 
-Xfce has no `open` command, and its menu entries are a fixed list inside Pandory's
-own files, so new packages don't appear there.
+## Don't publish
 
-## Libraries
+- `Debian Desktop.hdf` contains Pandory's loader, whose licence doesn't allow sharing changed
+  copies.
+- `device/`, made by the cross toolchain, contains ARM's proprietary Mali driver.
 
-- `-lSDL2`, `-lSDL2_image`, `-lSDL2_ttf`, `-lEGL` and `-lGLESv2` link to the console's
-  own copies. SDL2 calls added after 2.0.9 aren't available.
-- SDL2_image and SDL2_ttf exist only in the full-screen environment, not in Xfce.
-- Use OpenGL ES, not desktop OpenGL.
-- zlib, libpng, ALSA, freetype and ncurses are included. The console
-  lacks Debian's `libtinfo`, so link ncurses statically (`-l:libncursesw.a -l:libtinfo.a`).
-- For anything else, add `libfoo-dev:armhf` to `image/install.sh` and rebuild. If
-  `pandory check` then says it is missing on the console, link it statically.
-- A fully static binary (`-static`) runs in either environment, but can't use SDL or the GPU.
+Git ignores `dist/` and `device/`. Only scripts, configuration and examples are in this repository.
+
+## Without Debian
+
+| | |
+|---|---|
+| [Cross toolchain](docs/cross-toolchain.md) | build Pandory apps and GPU programs on a PC or Mac |
+| [Tools for Pandory's own desktop](docs/pandory-tools.md) | gcc, cmake, python, nvim and more as a folder on the stick, for use without starting Debian |

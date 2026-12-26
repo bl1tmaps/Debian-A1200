@@ -9,9 +9,14 @@ image=${PANDORY_IMAGE:-pandory1200-toolchain}
 usage() {
   cat <<EOF
 Usage: pandory COMMAND
+  debian PANDORY             build the Debian desktop and its THEA1200 menu entry into dist/;
+                             PANDORY is the downloaded Pandory1200 .zip, or the Pandory
+                             folder on a USB stick
+
+Cross toolchain (docs/cross-toolchain.md):
   build                      build the toolchain image
-  setup PANDORY              extract the console's libraries; PANDORY is the downloaded
-                             Pandory1200 .zip, or the Pandory folder on a USB stick
+  setup PANDORY              extract the console's libraries; PANDORY is the
+                             same .zip or folder as for debian
   demos                      build the examples into dist/, laid out for the USB stick
   shell                      open a shell with the current directory at /work
   exec CMD...                run a command there, e.g. pandory exec make
@@ -69,6 +74,20 @@ case $cmd in
     mkdir -p "$here/dist"
     exec "$engine" run --rm --platform linux/amd64 ${limits[@]+"${limits[@]}"} -e OWNER="$(id -u):$(id -g)" \
       -v $vol:/cache -v "$here/native:/native:ro" -v "$here/dist:/out" "$image" bash /native/build.sh ;;
+  debian)
+    [ $# -eq 1 ] || { echo "usage: pandory debian PANDORY (the Pandory1200 .zip, or a Pandory folder)" >&2; exit 64; }
+    if [ -f "$1" ]; then
+      from=$(readlink -f "$1") to=/pandory.zip
+    else
+      from=$(cd "$1/.." && pwd) to=/stick
+      [ -f "$from/Pandory/Pandory Desktop (Linux).hdf" ] || { echo "No 'Pandory Desktop (Linux).hdf' in $1" >&2; exit 66; }
+    fi
+    # Runs ARM programs through QEMU, which needs rights an ordinary container doesn't have.
+    rights=(--privileged)
+    if [ "$engine" = container ]; then rights=(--cap-add ALL -c "$(($(sysctl -n hw.ncpu) - 2))" -m 8G); fi
+    mkdir -p "$here/dist"
+    exec "$engine" run --rm "${rights[@]}" -e OWNER="$(id -u):$(id -g)" -e DEBIAN_SIZE="${DEBIAN_SIZE:-4G}" -e MENU_ONLY="${MENU_ONLY:-}" \
+      -v "$from:$to:ro" -v "$here/debian:/debian:ro" -v "$here/dist:/out" debian:trixie-slim bash /debian/build.sh ;;
   help|-h|--help) usage ;;
   *) usage >&2; exit 64 ;;
 esac

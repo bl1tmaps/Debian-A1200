@@ -1,0 +1,29 @@
+#!/bin/sh
+# First thing init runs: see /etc/inittab.
+exec >/var/log/sysinit.log 2>&1
+find /tmp -xdev -mindepth 1 -maxdepth 1 ! -name .X11-unix -exec rm -rf {} +
+mkdir -p /run/lock /run/user/1000 /run/media/usb /run/sudo/ts
+chmod 1777 /run/lock
+chmod 700 /run/sudo /run/sudo/ts
+: >/run/utmp
+# An owner option, because newer firmware doesn't let root change owners.
+mount -t tmpfs -o uid=1000,gid=1001,mode=0700,nosuid,nodev user /run/user/1000
+
+# The USB stick. If it belongs to root, show it as if it belonged to the desktop user.
+if [ "$(stat -c %u /run/pandory-usb)" = 1000 ] ||
+   ! bindfs --force-user=1000 --force-group=1001 --chmod-ignore --chown-ignore --chgrp-ignore \
+       -o allow_other,nosuid,nodev,fsname=usb /run/pandory-usb /run/media/usb; then
+  mount --bind /run/pandory-usb /run/media/usb
+fi
+
+# Newer firmware takes the right to change file owners away from root: see chown-ok.c.
+caps=$(awk '/^CapEff/ {print $2}' /proc/self/status)
+if [ $((0x$caps & 1)) = 0 ]; then
+  echo /usr/local/lib/chown-ok.so >/etc/ld.so.preload
+else
+  rm -f /etc/ld.so.preload
+fi
+
+# The host name is the console's. sudo wants to find it.
+sed -i '/^127\.0\.1\.1 /d' /etc/hosts
+echo "127.0.1.1 $(hostname)" >>/etc/hosts
